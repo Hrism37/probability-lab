@@ -36,8 +36,8 @@
 - SHA-256 文件摘要：
 
 ```text
-cd237b756c2d10ce1d1477b40481bae56a18e49a9c3a767ef0938cb5e56f93d6  app-release.apk (7.1 MB)
-a605b1b76047aadb227c3dd399fc790a0d5753e8ad686624a439800eb7789543  app-debug.apk (11 MB)
+e825dc235b9b4596f805b20a2352c611599ca85415b9840f424a8fff98761830  app-release.apk (7.1 MB)
+58ac7a053a3372bd20e8c429a2211b3e0515e829784aeead85a1b54b6d2b6722  app-debug.apk (11 MB)
 ```
 
 ## 未执行项
