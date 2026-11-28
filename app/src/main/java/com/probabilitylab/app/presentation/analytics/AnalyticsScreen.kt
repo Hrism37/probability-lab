@@ -49,6 +49,8 @@ import com.probabilitylab.app.core.design.LabType
 import com.probabilitylab.app.core.design.LocalPalette
 import com.probabilitylab.app.core.design.Spacing
 import com.probabilitylab.app.core.util.Format
+import com.probabilitylab.app.core.window.LocalWindowInfo
+import com.probabilitylab.app.core.window.WindowWidthClass
 import com.probabilitylab.app.data.local.ExperimentRecordEntity
 import com.probabilitylab.app.data.local.TypeAggregate
 import com.probabilitylab.app.domain.knowledge.KnowledgeBase
@@ -66,6 +68,7 @@ fun AnalyticsScreen(app: ProbabilityLabApplication) {
     val law by vm.law.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
     val palette = LocalPalette.current
+    val wide = LocalWindowInfo.current.widthClass != WindowWidthClass.COMPACT
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.md)) {
@@ -80,49 +83,88 @@ fun AnalyticsScreen(app: ProbabilityLabApplication) {
             )
         }
         when (tab) {
-            0 -> OverviewTab(overview)
-            1 -> DistributionTab(overview)
+            0 -> OverviewTab(overview, wide)
+            1 -> DistributionTab(overview, wide)
             2 -> LawTab(law, vm)
-            else -> KnowledgeTab()
+            else -> KnowledgeTab(wide)
         }
     }
 }
 
 @Composable
-private fun OverviewTab(overview: AnalyticsOverview) {
+private fun OverviewTab(overview: AnalyticsOverview, wide: Boolean) {
     val palette = LocalPalette.current
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                StatTile("累计记录", Format.int(overview.recordCount), Modifier.weight(1f), caption = "本地保存")
-                StatTile("累计轮次", Format.long(overview.totalRounds), Modifier.weight(1f), caption = "所有实验", accent = palette.teal)
+        if (wide) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    StatTile("累计记录", Format.int(overview.recordCount), Modifier.weight(1f), caption = "本地保存")
+                    StatTile("累计轮次", Format.long(overview.totalRounds), Modifier.weight(1f), caption = "所有实验", accent = palette.teal)
+                    StatTile("实验类型", "${overview.typeCount} / 5", Modifier.weight(1f), caption = "已产生记录")
+                    StatTile(
+                        "最近实验",
+                        overview.latest?.let { formatDay(it.createdAt) } ?: "—",
+                        Modifier.weight(1f),
+                        caption = overview.latest?.title ?: "暂无记录"
+                    )
+                }
             }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                StatTile("实验类型", "${overview.typeCount} / 5", Modifier.weight(1f), caption = "已产生记录")
-                StatTile(
-                    "最近实验",
-                    overview.latest?.let { formatDay(it.createdAt) } ?: "—",
-                    Modifier.weight(1f),
-                    caption = overview.latest?.title ?: "暂无记录"
-                )
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(Modifier.weight(1.1f)) { TypeOverviewCard(overview.aggregates, overview.recordCount) }
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        if (overview.recent.isNotEmpty()) {
+                            RecentRecordsCard(overview.recent.take(10))
+                            DailyActivityCard(overview.recent)
+                        } else {
+                            InfoNote(
+                                text = "还没有实验记录。完成任意实验后，这里会显示累计次数、类型分布与最近记录。",
+                                tint = palette.textSecondary
+                            )
+                        }
+                    }
+                }
             }
-        }
-        item { TypeOverviewCard(overview.aggregates, overview.recordCount) }
-        if (overview.recent.isNotEmpty()) {
-            item { RecentRecordsCard(overview.recent.take(10)) }
-            item { DailyActivityCard(overview.recent) }
         } else {
             item {
-                InfoNote(
-                    text = "还没有实验记录。完成任意实验后，这里会显示累计次数、类型分布与最近记录。",
-                    tint = palette.textSecondary
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    StatTile("累计记录", Format.int(overview.recordCount), Modifier.weight(1f), caption = "本地保存")
+                    StatTile("累计轮次", Format.long(overview.totalRounds), Modifier.weight(1f), caption = "所有实验", accent = palette.teal)
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    StatTile("实验类型", "${overview.typeCount} / 5", Modifier.weight(1f), caption = "已产生记录")
+                    StatTile(
+                        "最近实验",
+                        overview.latest?.let { formatDay(it.createdAt) } ?: "—",
+                        Modifier.weight(1f),
+                        caption = overview.latest?.title ?: "暂无记录"
+                    )
+                }
+            }
+            item { TypeOverviewCard(overview.aggregates, overview.recordCount) }
+            if (overview.recent.isNotEmpty()) {
+                item { RecentRecordsCard(overview.recent.take(10)) }
+                item { DailyActivityCard(overview.recent) }
+            } else {
+                item {
+                    InfoNote(
+                        text = "还没有实验记录。完成任意实验后，这里会显示累计次数、类型分布与最近记录。",
+                        tint = palette.textSecondary
+                    )
+                }
             }
         }
         item {
@@ -246,7 +288,7 @@ private fun DailyActivityCard(records: List<ExperimentRecordEntity>) {
 }
 
 @Composable
-private fun DistributionTab(overview: AnalyticsOverview) {
+private fun DistributionTab(overview: AnalyticsOverview, wide: Boolean) {
     val palette = LocalPalette.current
     val comparable = overview.recent.filter {
         it.theoreticalProbability != null && it.observedFrequency != null
@@ -256,71 +298,92 @@ private fun DistributionTab(overview: AnalyticsOverview) {
         contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        item {
-            LabCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("按实验类型的轮次", style = LabType.Subtitle, color = palette.textPrimary)
-                    Spacer(Modifier.weight(1f))
-                    LabelPill(text = Format.long(overview.totalRounds), color = palette.teal)
-                }
-                Spacer(Modifier.height(Spacing.sm))
-                if (overview.aggregates.isEmpty()) {
-                    Text("暂无数据", style = LabType.Body, color = palette.textSecondary)
-                } else {
-                    LabBarChart(
-                        labels = overview.aggregates.map { typeLabel(it.type) },
-                        series = listOf(
-                            ChartSeries(
-                                name = "轮次",
-                                values = overview.aggregates.map { it.totalRounds.toFloat() },
-                                color = palette.accent
-                            )
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        height = 200.dp,
-                        showValues = true
-                    )
+        if (wide) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(Modifier.weight(1f)) { TypeRoundsCard(overview) }
+                    Box(Modifier.weight(1f)) { TheoryObservedCard(comparable) }
                 }
             }
-        }
-        item {
-            LabCard(Modifier.fillMaxWidth()) {
-                Text("理论概率 vs 实际频率", style = LabType.Subtitle, color = palette.textPrimary)
-                Text(
-                    "取最近带有概率记录的实验，比较每轮次的理论值与实际观测值。",
-                    style = LabType.Caption,
-                    color = palette.textSecondary
-                )
-                Spacer(Modifier.height(Spacing.sm))
-                if (comparable.isEmpty()) {
-                    Text("完成带概率参数的实验（转盘、赌桌等）后会显示对比。", style = LabType.Caption, color = palette.textTertiary)
-                } else {
-                    LabTheoryObservedChart(
-                        labels = comparable.map { formatDay(it.createdAt) },
-                        theoretical = comparable.map { (it.theoreticalProbability ?: 0.0).toFloat() },
-                        observed = comparable.map { (it.observedFrequency ?: 0.0).toFloat() },
-                        modifier = Modifier.fillMaxWidth(),
-                        height = 210.dp
-                    )
-                    Spacer(Modifier.height(Spacing.sm))
-                    comparable.forEach { record ->
-                        val theoretical = record.theoreticalProbability ?: 0.0
-                        val observed = record.observedFrequency ?: 0.0
-                        Text(
-                            "${record.title}：理论 ${Format.percent(theoretical, 2)} · 实际 ${Format.percent(observed, 2)} · 差 ${Format.signedPoints((observed - theoretical) * 100, 2)} pp",
-                            style = LabType.Caption,
-                            color = palette.textSecondary,
-                            modifier = Modifier.padding(vertical = 2.dp)
-                        )
-                    }
-                }
-            }
+        } else {
+            item { TypeRoundsCard(overview) }
+            item { TheoryObservedCard(comparable) }
         }
         item {
             DisclaimerNote(
                 text = "差异可能来自样本量有限，这是随机误差的正常表现，不构成对随机性的否定。",
                 compact = true
             )
+        }
+    }
+}
+
+@Composable
+private fun TypeRoundsCard(overview: AnalyticsOverview) {
+    val palette = LocalPalette.current
+    LabCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("按实验类型的轮次", style = LabType.Subtitle, color = palette.textPrimary)
+            Spacer(Modifier.weight(1f))
+            LabelPill(text = Format.long(overview.totalRounds), color = palette.teal)
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        if (overview.aggregates.isEmpty()) {
+            Text("暂无数据", style = LabType.Body, color = palette.textSecondary)
+        } else {
+            LabBarChart(
+                labels = overview.aggregates.map { typeLabel(it.type) },
+                series = listOf(
+                    ChartSeries(
+                        name = "轮次",
+                        values = overview.aggregates.map { it.totalRounds.toFloat() },
+                        color = palette.accent
+                    )
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                height = 200.dp,
+                showValues = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun TheoryObservedCard(comparable: List<ExperimentRecordEntity>) {
+    val palette = LocalPalette.current
+    LabCard(Modifier.fillMaxWidth()) {
+        Text("理论概率 vs 实际频率", style = LabType.Subtitle, color = palette.textPrimary)
+        Text(
+            "取最近带有概率记录的实验，比较每轮次的理论值与实际观测值。",
+            style = LabType.Caption,
+            color = palette.textSecondary
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        if (comparable.isEmpty()) {
+            Text("完成带概率参数的实验（转盘、赌桌等）后会显示对比。", style = LabType.Caption, color = palette.textTertiary)
+        } else {
+            LabTheoryObservedChart(
+                labels = comparable.map { formatDay(it.createdAt) },
+                theoretical = comparable.map { (it.theoreticalProbability ?: 0.0).toFloat() },
+                observed = comparable.map { (it.observedFrequency ?: 0.0).toFloat() },
+                modifier = Modifier.fillMaxWidth(),
+                height = 210.dp
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            comparable.takeLast(6).forEach { record ->
+                val theoretical = record.theoreticalProbability ?: 0.0
+                val observed = record.observedFrequency ?: 0.0
+                Text(
+                    "${record.title}：理论 ${Format.percent(theoretical, 2)} · 实际 ${Format.percent(observed, 2)} · 差 ${Format.signedPoints((observed - theoretical) * 100, 2)} pp",
+                    style = LabType.Caption,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+            }
         }
     }
 }
@@ -437,7 +500,7 @@ private fun LawTab(state: LawUiState, vm: AnalyticsViewModel) {
 }
 
 @Composable
-private fun KnowledgeTab() {
+private fun KnowledgeTab(wide: Boolean) {
     val palette = LocalPalette.current
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -450,29 +513,48 @@ private fun KnowledgeTab() {
                 tint = palette.accent
             )
         }
-        items(KnowledgeBase.topics) { topic ->
-            LabCard(Modifier.fillMaxWidth()) {
-                Text(topic.title, style = LabType.Subtitle, color = palette.textPrimary)
-                Spacer(Modifier.height(Spacing.xs))
-                Text(topic.summary, style = LabType.Body, color = palette.textSecondary)
-                topic.formula?.let { formula ->
-                    Spacer(Modifier.height(Spacing.sm))
-                    Text(
-                        formula,
-                        style = LabType.NumberSmall,
-                        color = palette.accent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(palette.surfaceCardHover.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                            .padding(Spacing.sm)
-                    )
+        if (wide) {
+            items(KnowledgeBase.topics.chunked(2)) { rowTopics ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    rowTopics.forEach { topic ->
+                        Box(Modifier.weight(1f)) { KnowledgeCard(topic) }
+                    }
+                    if (rowTopics.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(Spacing.sm))
-                Text(topic.explanation, style = LabType.Caption, color = palette.textSecondary)
-                Spacer(Modifier.height(Spacing.xs))
-                Text("例子：${topic.example}", style = LabType.Caption, color = palette.textTertiary)
             }
+        } else {
+            items(KnowledgeBase.topics) { topic -> KnowledgeCard(topic) }
         }
+    }
+}
+
+@Composable
+private fun KnowledgeCard(topic: com.probabilitylab.app.domain.knowledge.KnowledgeTopic) {
+    val palette = LocalPalette.current
+    LabCard(Modifier.fillMaxWidth()) {
+        Text(topic.title, style = LabType.Subtitle, color = palette.textPrimary)
+        Spacer(Modifier.height(Spacing.xs))
+        Text(topic.summary, style = LabType.Body, color = palette.textSecondary)
+        topic.formula?.let { formula ->
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                formula,
+                style = LabType.NumberSmall,
+                color = palette.accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.surfaceCardHover.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                    .padding(Spacing.sm)
+            )
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        Text(topic.explanation, style = LabType.Caption, color = palette.textSecondary)
+        Spacer(Modifier.height(Spacing.xs))
+        Text("例子：${topic.example}", style = LabType.Caption, color = palette.textTertiary)
     }
 }
 
