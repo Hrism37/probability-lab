@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Probability Lab</string>
+    <string name="app_name_cn">概率实验室</string>
+    <string name="app_tagline">Explore randomness.</string>
+</resources>
