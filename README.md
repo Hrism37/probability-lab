@@ -7,6 +7,17 @@
 
 ---
 
+## 下载
+
+- **已签名 APK**：<https://github.com/Hrism37/probability-lab/releases/tag/v1.0.0>
+  - `app-release.apk`：正式版（约 7 MB）
+  - `app-debug.apk`：调试版（约 11 MB）
+- 也可以从源码自行构建，见下文「构建」。
+
+本次构建与测试记录见 [`docs/VERIFICATION.md`](docs/VERIFICATION.md)。
+
+---
+
 ## 功能
 
 ### 四个主模块
